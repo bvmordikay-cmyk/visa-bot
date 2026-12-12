@@ -1,33 +1,40 @@
-import os, sys, requests
-from playwright.sync_api import sync_playwright
-URL = os.environ["VISA_URL"]
-NO = os.environ["NO_SLOT_TEXT"]
+import os, re, json, hashlib, requests
 TOPIC = os.environ["NTFY_TOPIC"]
-def notify(t, m, p="5"):
-    r = requests.post(f"https://ntfy.sh/{TOPIC}", data=m.encode("utf-8"),
-        headers={"Title": t, "Priority": p, "Tags": "rotating_light"}, timeout=20)
+URLS = ["https://alger.mae.ro/", "https://eviza.mae.ro/"]
+H = {"User-Agent": "Mozilla/5.0"}
+def notify(t, m, p="5", click=None):
+    h = {"Title": t, "Priority": p, "Tags": "rotating_light"}
+    if click: h["Click"] = click
+    r = requests.post(f"https://ntfy.sh/{TOPIC}", data=m.encode("utf-8"), headers=h, timeout=20)
     print("ntfy:", r.status_code)
 def call():
     s, k = os.environ.get("TW_SID"), os.environ.get("TW_TOKEN")
-    if not (s and k): return
+    if not (s and k and os.environ.get("TW_TO") and os.environ.get("TW_FROM")): return
     r = requests.post(f"https://api.twilio.com/2010-04-01/Accounts/{s}/Calls.json",
         auth=(s, k), timeout=20, data={"To": os.environ["TW_TO"], "From": os.environ["TW_FROM"],
-        "Twiml": "<Response><Say language='ar-SA'>انتبه، موعد الفيزا فُتح الآن</Say></Response>"})
+        "Twiml": "<Response><Say language='ar-SA'>انتبه، تغيرت صفحة فيزا رومانيا</Say></Response>"})
     print("call:", r.status_code)
-def check():
-    with sync_playwright() as p:
-        b = p.chromium.launch(); pg = b.new_page()
-        pg.goto(URL, timeout=60000, wait_until="networkidle")
-        t = pg.inner_text("body"); b.close()
-    print("len:", len(t), "| head:", t[:200].replace("\n", " "))
-    return NO not in t
-try:
-    if check():
-        notify("VISA SLOT OPEN", "Visa appointments may be open now"); call()
-    else:
-        print("no slots")
-except Exception as e:
-    print("ERROR:", repr(e))
-    try: notify("Visa bot error", str(e)[:200], "3")
-    except Exception as e2: print("ntfy fail:", repr(e2))
-    sys.exit(1)
+def clean(html):
+    html = re.sub(r"(?is)<(script|style).*?</\1>", " ", html)
+    t = re.sub(r"(?s)<[^>]+>", " ", html)
+    t = re.sub(r"\d+", "", t)
+    return re.sub(r"\s+", " ", t).strip()
+state = json.load(open("state.json")) if os.path.exists("state.json") else {}
+first = False
+for u in URLS:
+    try:
+        r = requests.get(u, headers=H, timeout=30)
+        t = clean(r.text)
+        h = hashlib.md5(t.encode("utf-8")).hexdigest()
+        print(u, r.status_code, "len:", len(t))
+        if u not in state:
+            state[u] = h; first = True
+        elif state[u] != h:
+            state[u] = h
+            notify("Romania visa page CHANGED", u, "5", u); call()
+        else:
+            print("no change")
+    except Exception as e:
+        print("FAIL", u, repr(e))
+json.dump(state, open("state.json", "w"))
+if first: notify("Romania bot ready", "Baseline saved. Alerts are working.", "3")
