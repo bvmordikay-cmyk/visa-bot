@@ -3,41 +3,28 @@ from playwright.sync_api import sync_playwright
 
 URL = os.environ["VISA_URL"]
 NO_SLOT_TEXT = os.environ["NO_SLOT_TEXT"]
-TG_TOKEN = os.environ["TG_TOKEN"]
-TG_CHAT = os.environ["TG_CHAT"]
-TW_SID = os.environ["TWILIO_SID"]
-TW_TOKEN = os.environ["TWILIO_TOKEN"]
-TW_FROM = os.environ["TWILIO_FROM"]
-TW_TO = os.environ["MY_PHONE"]
+TOPIC = os.environ["NTFY_TOPIC"]
 
-def telegram(msg):
-    requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
-                  data={"chat_id": TG_CHAT, "text": msg}, timeout=20)
-
-def call_me():
-    twiml = ("<Response><Pause length='1'/>"
-             "<Say language='ar-SA' loop='3'>تنبيه. مواعيد الفيزا مفتوحة الآن. استيقظ.</Say>"
-             "</Response>")
-    requests.post(f"https://api.twilio.com/2010-04-01/Accounts/{TW_SID}/Calls.json",
-                  auth=(TW_SID, TW_TOKEN),
-                  data={"To": TW_TO, "From": TW_FROM, "Twiml": twiml}, timeout=20)
+def notify(title, msg, prio="5"):
+    requests.post(f"https://ntfy.sh/{TOPIC}", data=msg.encode("utf-8"),
+                  headers={"Title": title, "Priority": prio,
+                           "Tags": "rotating_light", "Click": URL}, timeout=20)
 
 def check():
     with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page()
+        b = p.chromium.launch()
+        page = b.new_page()
         page.goto(URL, timeout=60000, wait_until="networkidle")
         text = page.inner_text("body")
-        browser.close()
+        b.close()
     return NO_SLOT_TEXT not in text
 
 if __name__ == "__main__":
     try:
         if check():
-            telegram(f"🚨 مواعيد الفيزا مفتوحة! ادخل الآن:\n{URL}")
-            call_me()
+            notify("VISA SLOT OPEN", "Visa appointments may be open now. Tap to open.")
         else:
-            print("لا توجد مواعيد")
+            print("no slots")
     except Exception as e:
-        telegram(f"⚠️ البوت لم يستطع فحص الصفحة: {e}")
+        notify("Visa bot error", str(e), "3")
         sys.exit(1)
