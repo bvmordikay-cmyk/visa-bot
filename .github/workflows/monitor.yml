@@ -1,21 +1,21 @@
 name: visa-monitor
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install requests
-      - run: python monitor.py
+      - run: for i in 1 2 3 4 5 6 7 8; do python monitor.py; sleep 30; done
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TW_SID: ${{ secrets.TW_SID }}
