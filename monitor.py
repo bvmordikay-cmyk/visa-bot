@@ -1,12 +1,12 @@
 import os, re, json, hashlib, requests
 TOPIC = os.environ["NTFY_TOPIC"]
-URLS = ["https://alger.mae.ro/", "https://eviza.mae.ro/"]
+URLS = ["https://eviza.mae.ro/"]
 H = {"User-Agent": "Mozilla/5.0"}
 def notify(t, m, p="5", click=None):
     h = {"Title": t, "Priority": p, "Tags": "rotating_light"}
     if click: h["Click"] = click
     r = requests.post(f"https://ntfy.sh/{TOPIC}", data=m.encode("utf-8"), headers=h, timeout=20)
-    print("ntfy:", r.status_code)
+    print("ntfy:", r.status_code, r.text[:200])
 def call():
     s, k = os.environ.get("TW_SID"), os.environ.get("TW_TOKEN")
     if not (s and k and os.environ.get("TW_TO") and os.environ.get("TW_FROM")): return
