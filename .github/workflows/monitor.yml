@@ -18,3 +18,7 @@ jobs:
           VISA_URL: ${{ secrets.VISA_URL }}
           NO_SLOT_TEXT: ${{ secrets.NO_SLOT_TEXT }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TW_SID: ${{ secrets.TW_SID }}
+          TW_TOKEN: ${{ secrets.TW_TOKEN }}
+          TW_FROM: ${{ secrets.TW_FROM }}
+          TW_TO: ${{ secrets.TW_TO }}
